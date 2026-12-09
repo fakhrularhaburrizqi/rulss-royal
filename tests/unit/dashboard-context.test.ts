@@ -462,6 +462,7 @@ describe("resolveDashboardContext - capabilities", () => {
         canViewTables: false,
         canManageTables: false,
         canViewOrders: false,
+        canViewReservations: false,
       });
     }
   });
@@ -481,6 +482,7 @@ describe("resolveDashboardContext - capabilities", () => {
         canViewTables: false,
         canManageTables: false,
         canViewOrders: false,
+        canViewReservations: false,
       });
     }
   });
@@ -513,6 +515,21 @@ describe("resolveDashboardContext - capabilities", () => {
     }
   });
 
+  it("orders.manage -> canViewOrders and canViewReservations true", async () => {
+    mockedUserRoleFindMany.mockResolvedValue([makeRoleWithPermissions(["orders.manage"])]);
+
+    const result = await resolveDashboardContext(
+      Promise.resolve({ outlet: "outlet-1" })
+    );
+
+    expect(result.kind).toBe("selected");
+    if (result.kind === "selected") {
+      expect(result.capabilities.canViewOrders).toBe(true);
+      expect(result.capabilities.canViewReservations).toBe(true);
+      expect(result.capabilities.canViewTables).toBe(false);
+    }
+  });
+
   it("multiple roles combined permissions", async () => {
     mockedUserRoleFindMany.mockResolvedValue([
       makeRoleWithPermissions(["menu.view"]),
@@ -531,6 +548,7 @@ describe("resolveDashboardContext - capabilities", () => {
         canViewTables: false,
         canManageTables: true,
         canViewOrders: false,
+        canViewReservations: false,
       });
     }
   });
@@ -550,6 +568,7 @@ describe("resolveDashboardContext - capabilities", () => {
         canViewTables: false,
         canManageTables: false,
         canViewOrders: false,
+        canViewReservations: false,
       });
     }
   });
@@ -569,6 +588,7 @@ describe("resolveDashboardContext - capabilities", () => {
         canViewTables: false,
         canManageTables: false,
         canViewOrders: false,
+        canViewReservations: false,
       });
     }
   });

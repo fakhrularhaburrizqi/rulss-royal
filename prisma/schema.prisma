@@ -20,6 +20,14 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  SEATED
+  CANCELLED
+  COMPLETED
+}
+
 model Tenant {
   id        String    @id @default(cuid())
   name      String
@@ -58,6 +66,7 @@ model Outlet {
   menuCategories MenuCategory[]
   menuItems      MenuItem[]
   orders         CustomerOrder[]
+  reservations   Reservation[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -179,8 +188,9 @@ model DiningTable {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  outlet Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
-  orders CustomerOrder[]
+  outlet       Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  orders       CustomerOrder[]
+  reservations Reservation[]
 
   @@unique([outletId, code])
   @@unique([outletId, id])
@@ -288,6 +298,29 @@ model CustomerOrder {
   @@index([tenantId, outletId, status, createdAt])
   @@index([tenantId, outletId, diningTableId, status])
   @@index([tenantId, createdByUserId, createdAt])
+}
+
+model Reservation {
+  id              String            @id @default(cuid())
+  bookingCode     String            @unique
+  outletId        String
+  customerName    String
+  customerPhone   String
+  partySize       Int
+  reservationTime DateTime
+  notes           String?
+  status          ReservationStatus @default(PENDING)
+  tableId         String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  outlet Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  table  DiningTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+
+  @@unique([outletId, id])
+  @@index([outletId, reservationTime])
+  @@index([outletId, status, reservationTime])
+  @@index([outletId, tableId, status, reservationTime])
 }
 
 model OrderItem {

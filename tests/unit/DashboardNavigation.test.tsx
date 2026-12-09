@@ -17,6 +17,7 @@ function selectedResolution(capabilities: {
   canViewTables: boolean;
   canManageTables: boolean;
   canViewOrders?: boolean;
+  canViewReservations?: boolean;
 }): DashboardContextResult {
   return { kind: "selected", outlet, outlets: [outlet], capabilities };
 }
@@ -116,6 +117,32 @@ describe("DashboardNavigation menu readiness", () => {
     );
 
     expect(screen.queryByRole("link", { name: "Laporan" })).not.toBeInTheDocument();
+  });
+
+  it("renders Reservasi as a live outlet link when canViewReservations is true", () => {
+    render(
+      <DashboardNavigation
+        resolution={selectedResolution({ ...fullCapabilities, canViewReservations: true })}
+        currentPath="/dashboard"
+      />
+    );
+
+    expect(screen.getByRole("link", { name: "Reservasi" })).toHaveAttribute(
+      "href",
+      "/dashboard/reservasi?outlet=outlet-1"
+    );
+    expect(screen.queryByText("Segera tersedia")).not.toBeInTheDocument();
+  });
+
+  it("hides Reservasi when canViewReservations is false", () => {
+    render(
+      <DashboardNavigation
+        resolution={selectedResolution({ ...fullCapabilities, canViewReservations: false })}
+        currentPath="/dashboard"
+      />
+    );
+
+    expect(screen.queryByRole("link", { name: "Reservasi" })).not.toBeInTheDocument();
   });
 
   it("renders only Dashboard outside a selected context", () => {

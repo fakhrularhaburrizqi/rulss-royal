@@ -132,8 +132,8 @@ describe("lib/dashboard/navigation", () => {
   });
 
   describe("NAV_ITEMS", () => {
-    it("contains exactly 5 items", () => {
-      expect(NAV_ITEMS).toHaveLength(5);
+    it("contains exactly 6 items", () => {
+      expect(NAV_ITEMS).toHaveLength(6);
     });
 
     it("first item is Dashboard with no required permission", () => {
@@ -172,8 +172,17 @@ describe("lib/dashboard/navigation", () => {
       });
     });
 
-    it("Laporan requires canViewOrders", () => {
+    it("Reservasi requires canViewReservations", () => {
       expect(NAV_ITEMS[4]).toEqual({
+        href: "/dashboard/reservasi",
+        label: "Reservasi",
+        requiredPermission: "canViewReservations",
+        isAvailable: false,
+      });
+    });
+
+    it("Laporan requires canViewOrders", () => {
+      expect(NAV_ITEMS[5]).toEqual({
         href: "/dashboard/laporan",
         label: "Laporan",
         requiredPermission: "canViewOrders",

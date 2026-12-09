@@ -1,7 +1,11 @@
 export type NavItem = {
   href: string;
   label: string;
-  requiredPermission?: "canViewCatalog" | "canViewTables" | "canViewOrders";
+  requiredPermission?:
+    | "canViewCatalog"
+    | "canViewTables"
+    | "canViewOrders"
+    | "canViewReservations";
   isAvailable?: boolean;
 };
 
@@ -71,6 +75,12 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/dashboard/meja",
     label: "Meja",
     requiredPermission: "canViewTables",
+    isAvailable: false,
+  },
+  {
+    href: "/dashboard/reservasi",
+    label: "Reservasi",
+    requiredPermission: "canViewReservations",
     isAvailable: false,
   },
   {

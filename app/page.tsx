@@ -131,6 +131,9 @@ export default function Home() {
             <a href="#keunggulan" className={tautanNav}>
               Keunggulan
             </a>
+            <Link href="/reservasi" className={tautanNav}>
+              Reservasi
+            </Link>
             <a href="/login" className={`ml-2 ${tombolPrimer}`}>
               Masuk Dashboard
             </a>
@@ -146,6 +149,9 @@ export default function Home() {
             <a href="#keunggulan" className={tautanNav}>
               Keunggulan
             </a>
+            <Link href="/reservasi" className={tautanNav}>
+              Reservasi
+            </Link>
           </nav>
         </div>
       </header>
@@ -171,6 +177,9 @@ export default function Home() {
                 <a href="#cara-pesan" className={tombolGaris}>
                   Cara Memesan
                 </a>
+                <Link href="/reservasi" className={tombolAmber}>
+                  Reservasi Meja
+                </Link>
               </div>
             </div>
 
@@ -331,6 +340,9 @@ export default function Home() {
             <a href="#keunggulan" className={`hover:text-white ${fokus}`}>
               Keunggulan
             </a>
+            <Link href="/reservasi" className={`hover:text-white ${fokus}`}>
+              Reservasi
+            </Link>
             <a href="/login" className={`hover:text-white ${fokus}`}>
               Masuk Dashboard
             </a>

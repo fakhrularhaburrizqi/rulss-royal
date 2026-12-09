@@ -24,6 +24,11 @@ export type OrderErrorCode =
   | "CATEGORY_NOT_AVAILABLE"
   | "CATALOG_VERSION_CONFLICT"
   | "CATALOG_STATE_CONFLICT"
+  | "RESERVATION_NOT_FOUND"
+  | "RESERVATION_TIME_PAST"
+  | "RESERVATION_TRANSITION_INVALID"
+  | "TABLE_CONFLICT"
+  | "TABLE_CAPACITY_INSUFFICIENT"
   | "TOKEN_INVALID";
 
 const ORDER_ERROR_MESSAGES: Readonly<Record<OrderErrorCode, string>> = {
@@ -53,6 +58,11 @@ const ORDER_ERROR_MESSAGES: Readonly<Record<OrderErrorCode, string>> = {
   CATALOG_VERSION_CONFLICT:
     "Data katalog telah diperbarui oleh pengguna lain. Muat ulang data terbaru.",
   CATALOG_STATE_CONFLICT: "Status katalog tidak sesuai untuk operasi ini. Muat ulang data terbaru.",
+  RESERVATION_NOT_FOUND: "Reservasi tidak ditemukan.",
+  RESERVATION_TIME_PAST: "Waktu reservasi sudah lewat. Silakan pilih waktu di masa depan.",
+  RESERVATION_TRANSITION_INVALID: "Perubahan status reservasi tidak diizinkan.",
+  TABLE_CONFLICT: "Meja sudah terisi pada reservasi lain di rentang waktu tersebut.",
+  TABLE_CAPACITY_INSUFFICIENT: "Kapasitas meja kurang dari jumlah tamu.",
   TOKEN_INVALID: "Token QR meja tidak valid atau kedaluwarsa.",
 };
 
@@ -220,6 +230,27 @@ export function isTableCodeUniqueViolation(error: unknown): boolean {
   }
 
   return false;
+}
+
+const BOOKING_CODE_UNIQUE_FIELDS = ["bookingcode"] as const;
+
+export function isBookingCodeUniqueViolation(error: unknown): boolean {
+  if (getPrismaErrorCode(error) !== "P2002") {
+    return false;
+  }
+  const target = getUniqueTarget(error);
+  if (target === null) {
+    return false;
+  }
+  if (target === "reservation_bookingcode_key") {
+    return true;
+  }
+  const parts = target
+    .replace(/[^a-z0-9,+|_\s]+/g, " ")
+    .split(/[,+|_\s]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length === 1 && BOOKING_CODE_UNIQUE_FIELDS.includes(parts[0] as "bookingcode");
 }
 
 export function toOrderError(error: unknown): OrderDomainError {

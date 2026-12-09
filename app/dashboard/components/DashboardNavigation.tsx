@@ -16,6 +16,7 @@ const READY_ROUTES = new Set([
   "/dashboard/kategori",
   "/dashboard/menu",
   "/dashboard/meja",
+  "/dashboard/reservasi",
   "/dashboard/pesanan",
   "/dashboard/kasir",
   "/dashboard/kds",
@@ -50,6 +51,12 @@ export function DashboardNavigation({ resolution, currentPath }: DashboardNaviga
       href: "/dashboard/meja",
       label: "Meja",
       requiredPermission: "canViewTables",
+      isAvailable: false,
+    },
+    {
+      href: "/dashboard/reservasi",
+      label: "Reservasi",
+      requiredPermission: "canViewReservations",
       isAvailable: false,
     },
     {

@@ -16,6 +16,7 @@ export type DashboardCapabilities = {
   canViewTables: boolean;
   canManageTables: boolean;
   canViewOrders?: boolean;
+  canViewReservations?: boolean;
 };
 
 export type DashboardContextResult =
@@ -101,6 +102,7 @@ async function computeCapabilities(tenantId: string, userId: string): Promise<Da
       canViewTables: perms.has("tables.view"),
       canManageTables: perms.has("tables.manage"),
       canViewOrders: perms.has("orders.manage"),
+      canViewReservations: perms.has("orders.manage"),
     };
   } catch {
     throw toOrderErrorCode("INTERNAL_ERROR");
