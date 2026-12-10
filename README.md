@@ -8,10 +8,8 @@
 
 | | |
 |---|---|
-| Mata Kuliah | Pemrograman Website (UTS Individu) |
 | Nama Mahasiswa | Fakhrul Arhabur Rizqi |
 | NIM | 60225054 |
-| Email Dosen Pengampu | mujibulhakim@gmail.com |
 | Live Demo Vercel | [https://rulss-royal.vercel.app](https://rulss-royal.vercel.app) |
 
 Rulss Royal memungkinkan pelanggan memindai QR meja, melihat menu, memilih item, dan mengirim pesanan tanpa membuat akun. Pengelola mengatur katalog dan meja, menerima pesanan, serta memperbarui status melalui dashboard dengan autentikasi dan pembatasan akses tenant/outlet.
