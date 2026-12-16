@@ -23,7 +23,7 @@ export function LoginForm() {
           type="text"
           required
           autoComplete="organization"
-          className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 focus:outline-none sm:text-sm"
+          className="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-900 shadow-sm placeholder:text-zinc-400 autofill:text-zinc-900 autofill:[-webkit-text-fill-color:#18181b] [&:-webkit-autofill]:text-zinc-900 [&:-webkit-autofill]:[-webkit-text-fill-color:#18181b] focus:border-emerald-600 focus:ring-emerald-600 focus:outline-none sm:text-sm"
         />
       </div>
       <div>
@@ -36,7 +36,7 @@ export function LoginForm() {
           type="email"
           required
           autoComplete="email"
-          className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 focus:outline-none sm:text-sm"
+          className="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-900 shadow-sm placeholder:text-zinc-400 autofill:text-zinc-900 autofill:[-webkit-text-fill-color:#18181b] [&:-webkit-autofill]:text-zinc-900 [&:-webkit-autofill]:[-webkit-text-fill-color:#18181b] focus:border-emerald-600 focus:ring-emerald-600 focus:outline-none sm:text-sm"
         />
       </div>
       <div>
@@ -49,13 +49,13 @@ export function LoginForm() {
           type="password"
           required
           autoComplete="current-password"
-          className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 focus:outline-none sm:text-sm"
+          className="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-900 shadow-sm placeholder:text-zinc-400 autofill:text-zinc-900 autofill:[-webkit-text-fill-color:#18181b] [&:-webkit-autofill]:text-zinc-900 [&:-webkit-autofill]:[-webkit-text-fill-color:#18181b] focus:border-emerald-600 focus:ring-emerald-600 focus:outline-none sm:text-sm"
         />
       </div>
       <button
         type="submit"
         disabled={isPending}
-        className="flex w-full justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
+        className="flex w-full justify-center rounded-md border border-transparent bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-500 focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
       >
         {isPending ? "Memproses..." : "Masuk"}
       </button>
