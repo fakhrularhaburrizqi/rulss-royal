@@ -51,6 +51,7 @@ const selected: DashboardContextResult = {
   outlet,
   outlets: [outlet],
   capabilities: baseCapabilities,
+  role: "OWNER" as const,
 };
 const authUser = {
   user: { id: "user-1", name: "Budi" },

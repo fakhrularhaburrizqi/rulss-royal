@@ -89,4 +89,5 @@ export const NAV_ITEMS: NavItem[] = [
     requiredPermission: "canViewOrders",
     isAvailable: false,
   },
+  { href: "/dashboard/staf", label: "Staf", requiredPermission: undefined, isAvailable: true },
 ];

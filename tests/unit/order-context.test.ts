@@ -87,7 +87,6 @@ describe("requireOrderContext - input validation", () => {
   it("rejects foreign or non-exact permission keys via runtime cast before any auth helper runs", async () => {
     const foreignPermissions = [
       "orders.view",
-      "reports.view",
       "users.manage",
       " Orders.manage",
       "orders.manage ",
@@ -100,6 +99,8 @@ describe("requireOrderContext - input validation", () => {
       " Tables.view",
       "table.view",
       "tables.manage.",
+      "reports.View",
+      "reports.export",
       "",
       7,
     ];
@@ -115,15 +116,16 @@ describe("requireOrderContext - input validation", () => {
     expect(mockedPermission).not.toHaveBeenCalled();
   });
 
-  it("accepts exactly the five allowed permission keys at runtime", async () => {
+  it("accepts exactly the six allowed permission keys at runtime", async () => {
     const allowedKeys: readonly OrderPermissionKey[] = [
       "orders.manage",
       "menu.view",
       "menu.manage",
       "tables.view",
       "tables.manage",
+      "reports.view",
     ];
-    expect(allowedKeys).toHaveLength(5);
+    expect(allowedKeys).toHaveLength(6);
     for (const allowedKey of allowedKeys) {
       const context = await requireOrderContext("outlet-1", allowedKey);
       expect(context.outletId).toBe("outlet-1");

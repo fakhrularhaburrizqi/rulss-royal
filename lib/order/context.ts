@@ -8,7 +8,12 @@ import {
 import { OrderDomainError, type OrderErrorCode } from "@/lib/order/errors";
 
 export type OrderPermissionKey =
-  "orders.manage" | "menu.view" | "menu.manage" | "tables.view" | "tables.manage";
+  | "orders.manage"
+  | "menu.view"
+  | "menu.manage"
+  | "tables.view"
+  | "tables.manage"
+  | "reports.view";
 
 export type OrderActor = {
   userId: string;
@@ -37,6 +42,7 @@ const ORDER_PERMISSION_KEYS: readonly OrderPermissionKey[] = [
   "menu.manage",
   "tables.view",
   "tables.manage",
+  "reports.view",
 ];
 
 function assertOrderPermissionKey(permission: OrderPermissionKey): void {

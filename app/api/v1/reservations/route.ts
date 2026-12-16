@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { OrderDomainError, getOrderErrorMessage, toOrderError, type OrderErrorCode } from "@/lib/order/errors";
 import { createReservation, listReservations } from "@/lib/services/reservation.service";
+import { requireRole } from "@/lib/auth/authorization";
 
 const ERROR_STATUS: Partial<Record<OrderErrorCode, number>> = {
   UNAUTHENTICATED: 401,
@@ -45,6 +46,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
+  /*
+   * Listing reservations is a staff operation. Creating one stays public so
+   * the customer booking form keeps working without a session.
+   */
+  try {
+    await requireRole("OWNER", "KASIR");
+  } catch (error) {
+    const unauthenticated =
+      error instanceof Error && error.message === "Unauthorized";
+    return NextResponse.json(
+      unauthenticated
+        ? { code: "UNAUTHENTICATED", message: getOrderErrorMessage("UNAUTHENTICATED") }
+        : { code: "OUTLET_ACCESS_DENIED", message: "Anda tidak memiliki akses untuk membuka daftar reservasi." },
+      { status: unauthenticated ? 401 : 403 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const raw: Record<string, string> = {};
 

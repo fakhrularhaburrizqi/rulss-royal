@@ -132,8 +132,8 @@ describe("lib/dashboard/navigation", () => {
   });
 
   describe("NAV_ITEMS", () => {
-    it("contains exactly 6 items", () => {
-      expect(NAV_ITEMS).toHaveLength(6);
+    it("contains exactly 7 items", () => {
+      expect(NAV_ITEMS).toHaveLength(7);
     });
 
     it("first item is Dashboard with no required permission", () => {
@@ -187,6 +187,15 @@ describe("lib/dashboard/navigation", () => {
         label: "Laporan",
         requiredPermission: "canViewOrders",
         isAvailable: false,
+      });
+    });
+
+    it("Staf has no permission requirement and is available", () => {
+      expect(NAV_ITEMS[6]).toEqual({
+        href: "/dashboard/staf",
+        label: "Staf",
+        requiredPermission: undefined,
+        isAvailable: true,
       });
     });
   });

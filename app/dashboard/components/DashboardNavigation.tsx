@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import type { DashboardContextResult } from "@/lib/dashboard/context";
 import type { NavItem } from "@/lib/dashboard/navigation";
 import { isActiveRoute } from "@/lib/dashboard/navigation";
+import { canRoleSeePath } from "@/lib/auth/roles";
 
 type DashboardNavigationProps = {
   resolution: DashboardContextResult;
@@ -21,6 +22,7 @@ const READY_ROUTES = new Set([
   "/dashboard/kasir",
   "/dashboard/kds",
   "/dashboard/laporan",
+  "/dashboard/staf",
 ]);
 
 export function DashboardNavigation({ resolution, currentPath }: DashboardNavigationProps) {
@@ -77,14 +79,24 @@ export function DashboardNavigation({ resolution, currentPath }: DashboardNaviga
       requiredPermission: "canViewOrders",
       isAvailable: false,
     },
+    {
+      href: "/dashboard/staf",
+      label: "Staf",
+      requiredPermission: undefined,
+      isAvailable: true,
+    },
   ];
 
-  const filteredItems = navItems.map((item) => {
-    if (item.requiredPermission && resolution?.kind === "selected") {
-      return { ...item, isAvailable: resolution?.capabilities?.[item.requiredPermission] === true };
-    }
-    return item;
-  });
+  const role = resolution?.role ?? null;
+
+  const filteredItems = navItems
+    .map((item) => {
+      if (item.requiredPermission && resolution?.kind === "selected") {
+        return { ...item, isAvailable: resolution?.capabilities?.[item.requiredPermission] === true };
+      }
+      return item;
+    })
+    .filter((item) => canRoleSeePath(role, item.href));
 
   return (
     <nav aria-label="Navigasi utama dashboard" className="mb-6">

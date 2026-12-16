@@ -48,7 +48,7 @@ function makeUserOutletRecord(outlet: ReturnType<typeof makeOutlet>) {
   };
 }
 
-function makeRoleWithPermissions(permissionKeys: string[]) {
+function makeRoleWithPermissions(permissionKeys: string[], roleName = "Test Role") {
   return {
     id: "role-1",
     tenantId: "tenant-1",
@@ -58,7 +58,7 @@ function makeRoleWithPermissions(permissionKeys: string[]) {
     role: {
       id: "role-1",
       tenantId: "tenant-1",
-      name: "Test Role",
+      name: roleName,
       description: null,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -204,7 +204,7 @@ describe("resolveDashboardContext - resolution precedence", () => {
 
     const result = await resolveDashboardContext(Promise.resolve({}));
 
-    expect(result).toEqual({ kind: "no-accessible-outlet", outlets: [] });
+    expect(result).toEqual({ kind: "no-accessible-outlet", outlets: [], role: null });
   });
 
   it("single outlet + missing param -> selected", async () => {
@@ -396,29 +396,35 @@ describe("resolveDashboardContext - capabilities", () => {
     expect(mockedUserRoleFindMany).toHaveBeenCalledTimes(1);
   });
 
-  it("does not compute capabilities for selection-required", async () => {
+  it("does not attach capabilities for selection-required", async () => {
     mockedUserOutletFindMany.mockResolvedValue([
       makeUserOutletRecord(makeOutlet("outlet-1", "Alpha", "A")),
       makeUserOutletRecord(makeOutlet("outlet-2", "Beta", "B")),
     ]);
 
-    await resolveDashboardContext(Promise.resolve({}));
+    const result = await resolveDashboardContext(Promise.resolve({}));
 
-    expect(mockedUserRoleFindMany).not.toHaveBeenCalled();
+    expect(result.kind).toBe("selection-required");
+    expect(result).not.toHaveProperty("capabilities");
+    expect(mockedUserRoleFindMany).toHaveBeenCalledTimes(1);
   });
 
-  it("does not compute capabilities for no-accessible-outlet", async () => {
+  it("does not attach capabilities for no-accessible-outlet", async () => {
     mockedUserOutletFindMany.mockResolvedValue([]);
 
-    await resolveDashboardContext(Promise.resolve({}));
+    const result = await resolveDashboardContext(Promise.resolve({}));
 
-    expect(mockedUserRoleFindMany).not.toHaveBeenCalled();
+    expect(result.kind).toBe("no-accessible-outlet");
+    expect(result).not.toHaveProperty("capabilities");
+    expect(mockedUserRoleFindMany).toHaveBeenCalledTimes(1);
   });
 
-  it("does not compute capabilities for invalid-or-denied", async () => {
-    await resolveDashboardContext(Promise.resolve({ outlet: "unknown" }));
+  it("does not attach capabilities for invalid-or-denied", async () => {
+    const result = await resolveDashboardContext(Promise.resolve({ outlet: "unknown" }));
 
-    expect(mockedUserRoleFindMany).not.toHaveBeenCalled();
+    expect(result.kind).toBe("invalid-or-denied");
+    expect(result).not.toHaveProperty("capabilities");
+    expect(mockedUserRoleFindMany).toHaveBeenCalledTimes(1);
   });
 
   it("queries userRole with tenantId and userId from active user", async () => {
@@ -591,6 +597,65 @@ describe("resolveDashboardContext - capabilities", () => {
         canViewReservations: false,
       });
     }
+  });
+});
+
+describe("resolveDashboardContext - role", () => {
+  const outlets = [makeUserOutletRecord(makeOutlet("outlet-1", "Alpha", "A"))];
+
+  beforeEach(() => {
+    mockedUserOutletFindMany.mockResolvedValue(outlets);
+  });
+
+  it("maps the database role name to the canonical role key", async () => {
+    mockedUserRoleFindMany.mockResolvedValue([makeRoleWithPermissions([], "Kasir")]);
+
+    const result = await resolveDashboardContext(
+      Promise.resolve({ outlet: "outlet-1" })
+    );
+
+    expect(result.kind).toBe("selected");
+    expect(result.role).toBe("KASIR");
+  });
+
+  it("folds legacy Admin names into OWNER", async () => {
+    mockedUserRoleFindMany.mockResolvedValue([makeRoleWithPermissions([], "admin")]);
+
+    const result = await resolveDashboardContext(
+      Promise.resolve({ outlet: "outlet-1" })
+    );
+
+    expect(result.role).toBe("OWNER");
+  });
+
+  it("returns a null role when the role name is not recognized", async () => {
+    mockedUserRoleFindMany.mockResolvedValue([makeRoleWithPermissions([], "Test Role")]);
+
+    const result = await resolveDashboardContext(
+      Promise.resolve({ outlet: "outlet-1" })
+    );
+
+    expect(result.role).toBeNull();
+  });
+
+  it("includes the role on non-selected results", async () => {
+    mockedUserRoleFindMany.mockResolvedValue([makeRoleWithPermissions([], "Dapur")]);
+    mockedUserOutletFindMany.mockResolvedValue([]);
+
+    const result = await resolveDashboardContext(Promise.resolve({}));
+
+    expect(result.kind).toBe("no-accessible-outlet");
+    expect(result.role).toBe("DAPUR");
+  });
+
+  it("returns a null role when the user has no roles", async () => {
+    mockedUserRoleFindMany.mockResolvedValue([]);
+
+    const result = await resolveDashboardContext(
+      Promise.resolve({ outlet: "outlet-1" })
+    );
+
+    expect(result.role).toBeNull();
   });
 });
 

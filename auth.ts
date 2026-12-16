@@ -5,6 +5,7 @@ import { authConfig } from "./auth.config";
 import { loginCredentialsSchema } from "@/lib/validators/auth.validator";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/services/password.service";
+import { normalizeRoleKeys, primaryRole, type RoleKey } from "@/lib/auth/roles";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -43,6 +44,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 outlet: true,
               },
             },
+            userRoles: {
+              include: {
+                role: true,
+              },
+            },
           },
         });
 
@@ -65,12 +71,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           activeOutletId = activeOutlets[0].outletId;
         }
 
+        const role = primaryRole(
+          normalizeRoleKeys(user.userRoles.map((ur: { role: { name: string } }) => ur.role.name))
+        );
+
         return {
           id: user.id,
           tenantId: user.tenantId,
           email: user.email,
           name: user.name,
           activeOutletId,
+          role,
         };
       },
     }),
@@ -82,6 +93,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.userId = user.id ?? "";
         token.tenantId = user.tenantId ?? "";
         token.activeOutletId = user.activeOutletId ?? null;
+        token.role = user.role ?? null;
       }
       return token;
     },
@@ -90,6 +102,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.id = token.userId as string;
         session.user.tenantId = token.tenantId as string;
         session.user.activeOutletId = (token.activeOutletId as string) ?? null;
+        session.user.role = (token.role as RoleKey | null | undefined) ?? null;
       }
       return session;
     },

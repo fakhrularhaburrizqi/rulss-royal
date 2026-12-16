@@ -2,6 +2,7 @@ import "server-only";
 
 import { db } from "@/lib/db";
 import { requireActiveUser } from "@/lib/auth/authorization";
+import { normalizeRoleKeys, primaryRole, type RoleKey } from "@/lib/auth/roles";
 import { OrderDomainError, type OrderErrorCode } from "@/lib/order/errors";
 
 export type OutletDTO = {
@@ -20,10 +21,16 @@ export type DashboardCapabilities = {
 };
 
 export type DashboardContextResult =
-  | { kind: "selected"; outlet: OutletDTO; outlets: OutletDTO[]; capabilities: DashboardCapabilities }
-  | { kind: "selection-required"; outlets: OutletDTO[] }
-  | { kind: "no-accessible-outlet"; outlets: [] }
-  | { kind: "invalid-or-denied"; outlets: OutletDTO[] };
+  | {
+      kind: "selected";
+      outlet: OutletDTO;
+      outlets: OutletDTO[];
+      capabilities: DashboardCapabilities;
+      role: RoleKey | null;
+    }
+  | { kind: "selection-required"; outlets: OutletDTO[]; role: RoleKey | null }
+  | { kind: "no-accessible-outlet"; outlets: []; role: RoleKey | null }
+  | { kind: "invalid-or-denied"; outlets: OutletDTO[]; role: RoleKey | null };
 
 function toOrderErrorCode(code: OrderErrorCode): OrderDomainError {
   return new OrderDomainError(code);
@@ -70,7 +77,10 @@ async function fetchAuthorizedOutlets(tenantId: string, userId: string): Promise
   }
 }
 
-async function computeCapabilities(tenantId: string, userId: string): Promise<DashboardCapabilities> {
+async function fetchRoleAndPermissions(
+  tenantId: string,
+  userId: string
+): Promise<{ role: RoleKey | null; perms: Set<string> }> {
   try {
     const userRoles = await db.userRole.findMany({
       where: {
@@ -95,18 +105,25 @@ async function computeCapabilities(tenantId: string, userId: string): Promise<Da
         ur.role.rolePermissions.map((rp) => rp.permission.key)
       )
     );
+    const role = primaryRole(
+      normalizeRoleKeys(userRoles.map((ur) => ur.role.name))
+    );
 
-    return {
-      canViewCatalog: perms.has("menu.view"),
-      canManageCatalog: perms.has("menu.manage"),
-      canViewTables: perms.has("tables.view"),
-      canManageTables: perms.has("tables.manage"),
-      canViewOrders: perms.has("orders.manage"),
-      canViewReservations: perms.has("orders.manage"),
-    };
+    return { role, perms };
   } catch {
     throw toOrderErrorCode("INTERNAL_ERROR");
   }
+}
+
+function capabilitiesFrom(perms: Set<string>): DashboardCapabilities {
+  return {
+    canViewCatalog: perms.has("menu.view"),
+    canManageCatalog: perms.has("menu.manage"),
+    canViewTables: perms.has("tables.view"),
+    canManageTables: perms.has("tables.manage"),
+    canViewOrders: perms.has("orders.manage"),
+    canViewReservations: perms.has("orders.manage"),
+  };
 }
 
 export async function resolveDashboardContext(
@@ -129,36 +146,35 @@ export async function resolveDashboardContext(
   const { user, tenant } = activeUser;
   const raw = params.outlet;
 
+  const { role, perms } = await fetchRoleAndPermissions(tenant.id, user.id);
+
   if (Array.isArray(raw)) {
     const outlets = await fetchAuthorizedOutlets(tenant.id, user.id);
-    return { kind: "invalid-or-denied", outlets };
+    return { kind: "invalid-or-denied", outlets, role };
   }
 
   if (typeof raw === "string") {
     const trimmed = raw.trim();
-    if (trimmed === "") {
-      const outlets = await fetchAuthorizedOutlets(tenant.id, user.id);
-      return { kind: "invalid-or-denied", outlets };
-    }
     const outlets = await fetchAuthorizedOutlets(tenant.id, user.id);
+    if (trimmed === "") {
+      return { kind: "invalid-or-denied", outlets, role };
+    }
     const matched = outlets.find((o) => o.id === trimmed);
     if (!matched) {
-      return { kind: "invalid-or-denied", outlets };
+      return { kind: "invalid-or-denied", outlets, role };
     }
-    const capabilities = await computeCapabilities(tenant.id, user.id);
-    return { kind: "selected", outlet: matched, outlets, capabilities };
+    return { kind: "selected", outlet: matched, outlets, capabilities: capabilitiesFrom(perms), role };
   }
 
   const outlets = await fetchAuthorizedOutlets(tenant.id, user.id);
 
   if (outlets.length === 0) {
-    return { kind: "no-accessible-outlet", outlets: [] };
+    return { kind: "no-accessible-outlet", outlets: [], role };
   }
 
   if (outlets.length === 1) {
-    const capabilities = await computeCapabilities(tenant.id, user.id);
-    return { kind: "selected", outlet: outlets[0], outlets, capabilities };
+    return { kind: "selected", outlet: outlets[0], outlets, capabilities: capabilitiesFrom(perms), role };
   }
 
-  return { kind: "selection-required", outlets };
+  return { kind: "selection-required", outlets, role };
 }

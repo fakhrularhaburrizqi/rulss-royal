@@ -4,6 +4,7 @@ import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
 import { getGenericAuthErrorMessage, getServerAuthErrorMessage } from "@/lib/auth/errors";
 import { loginCredentialsSchema } from "@/lib/validators/auth.validator";
+import { resolveLoginRedirect } from "@/lib/auth/login-redirect";
 
 type LoginState = {
   error: string;
@@ -24,11 +25,16 @@ export async function loginAction(
   }
 
   try {
+    const redirectTo = await resolveLoginRedirect(
+      parsed.data.tenantCode,
+      parsed.data.email
+    );
+
     await signIn("credentials", {
       tenantCode: parsed.data.tenantCode,
       email: parsed.data.email,
       password: parsed.data.password,
-      redirectTo: "/dashboard",
+      redirectTo,
     });
   } catch (error) {
     if (error instanceof AuthError) {

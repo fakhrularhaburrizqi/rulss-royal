@@ -48,7 +48,14 @@ export function DashboardShell({
               outlets={resolution?.outlets ?? []}
               selectedOutletId={isSelected ? (resolution?.outlet?.id ?? null) : null}
             />
-            <span className="hidden sm:inline text-sm text-gray-600">{userName ?? "-"}</span>
+            <span className="hidden items-center gap-2 text-sm text-gray-600 sm:flex">
+              <span>{userName ?? "-"}</span>
+              {resolution?.role && (
+                <span className="inline-flex items-center rounded-full border border-emerald-900/10 bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-700">
+                  {resolution.role}
+                </span>
+              )}
+            </span>
             <form action={logoutAction}>
               <button
                 type="submit"

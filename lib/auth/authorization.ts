@@ -1,6 +1,7 @@
 import "server-only";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { normalizeRoleKeys, primaryRole, type RoleKey } from "@/lib/auth/roles";
 
 export async function requireAuth() {
   const session = await auth();
@@ -98,4 +99,38 @@ export async function requirePermission(permissionKey: string) {
   }
 
   return true;
+}
+
+async function fetchPrimaryRole(tenantId: string, userId: string): Promise<RoleKey | null> {
+  const userRoles = await db.userRole.findMany({
+    where: { tenantId, userId },
+    select: { role: { select: { name: true } } },
+  });
+  return primaryRole(normalizeRoleKeys(userRoles.map((ur) => ur.role.name)));
+}
+
+/**
+ * Primary role from the database (not the JWT), so demotions apply
+ * immediately. Throws when there is no active session.
+ */
+export async function resolveActiveRole(): Promise<RoleKey | null> {
+  const activeUser = await requireActiveUser();
+  return fetchPrimaryRole(activeUser.tenant.id, activeUser.user.id);
+}
+
+/**
+ * Guard for role-restricted operations. Throws "Unauthorized" without a
+ * session and "Role denied" when the primary role is not in the allowlist.
+ */
+export async function requireRole(
+  ...allowed: RoleKey[]
+): Promise<Awaited<ReturnType<typeof requireActiveUser>> & { role: RoleKey }> {
+  const activeUser = await requireActiveUser();
+  const role = await fetchPrimaryRole(activeUser.tenant.id, activeUser.user.id);
+
+  if (!role || !allowed.includes(role)) {
+    throw new Error("Role denied");
+  }
+
+  return { ...activeUser, role };
 }
