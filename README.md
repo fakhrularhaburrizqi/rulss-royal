@@ -4,417 +4,340 @@
 
 **Aplikasi POS & pemesanan menu melalui QR meja untuk UMKM kuliner.**
 
+Rulss Royal adalah sistem point-of-sale dan pemesanan berbasis QR meja: pelanggan memindai QR, memilih menu, dan mengirim pesanan tanpa akun; kasir memproses walk-in POS; dapur memantau antrian lewat KDS; owner mengelola katalog, meja, reservasi, staf, dan laporan penjualan dalam satu dashboard multi-role dengan pembatasan akses tenant/outlet.
+
+**Live demo:** [https://rulss-royal.vercel.app](https://rulss-royal.vercel.app)
+
 ## Informasi Tugas
 
 | | |
 |---|---|
 | Live Demo Vercel | [https://rulss-royal.vercel.app](https://rulss-royal.vercel.app) |
 
-Rulss Royal memungkinkan pelanggan memindai QR meja, melihat menu, memilih item, dan mengirim pesanan tanpa membuat akun. Pengelola mengatur katalog dan meja, menerima pesanan, serta memperbarui status melalui dashboard dengan autentikasi dan pembatasan akses tenant/outlet.
+### Akun Demo (tenant `rulss-royal`)
 
-Rilis awal ditujukan untuk UTS Pemrograman Website dan deployment terbatas menggunakan data uji. **Alur QR sampai pesanan diterima pengelola serta POS walk-in kasir adalah fitur inti rilis awal**, bukan hanya roadmap. Modul finansial dan operasional yang lebih kompleks dilanjutkan setelah alur utama tersebut berjalan.
+| Peran | Email | Password | Halaman tujuan setelah login |
+|---|---|---|---|
+| Owner | `admin@rulssroyal.com` | `admin123` | `/dashboard` |
+| Kasir | `kasir@rulssroyal.com` | `kasir123` | `/dashboard/kasir` |
+| Dapur | `dapur@rulssroyal.com` | `dapur123` | `/dashboard/kds` |
 
-> Dokumen ini membedakan fitur yang tersedia dari target rilis. UI Menu, UI Meja, POS walk-in, dan cetak struk termal telah selesai; alur QR publik, penerimaan pesanan, dan deployment tetap tidak diklaim selesai hanya karena fondasi backend atau demo tersedia.
+Tujuan awal login mengikuti `roleHome()` di `lib/auth/roles.ts` (smart redirect berdasarkan peran utama). Kode tenant pada form login: `rulss-royal`.
 
-## 1. Tujuan dan Alur Utama
+## 1. Ringkasan Fitur Utama
 
-Alur pelanggan:
-
-**Scan QR meja → lihat menu outlet → pilih item → keranjang → kirim pesanan → lihat konfirmasi dan status.**
-
-Alur pengelola:
-
-**Login → pilih outlet → kelola kategori/menu/meja → lihat pesanan masuk → perbarui status pesanan.**
-
-Tujuan rilis awal:
-
-- Memperlihatkan pemesanan QR yang benar-benar tersimpan di database.
-- Memastikan meja dan outlet ditentukan dari token yang diverifikasi server.
-- Memastikan harga dan ketersediaan dihitung ulang di server.
-- Mencegah pesanan ganda akibat klik ulang atau retry request.
-- Memisahkan data usaha/outlet dan membatasi akses pengelola berdasarkan permission.
-- Menyediakan aplikasi yang dapat dideploy dan didemonstrasikan melalui perangkat pelanggan serta pengelola.
-
-## 2. Cakupan Wajib Rilis Awal
-
-### A. Autentikasi dan dashboard
-
-- Login pengelola dengan mekanisme tenant/email/password yang tersedia.
-- Proteksi dashboard dan logout.
-- Identitas tenant, pemilihan outlet, dan pemeriksaan akses outlet.
-- Permission membaca dan mengelola katalog serta pesanan di server.
-- Navigasi dan tampilan desktop/mobile yang terbaca.
-
-### B. Pengelolaan katalog
-
-- Kategori: list, search, filter, pagination, tambah, edit, arsip, pulihkan.
-- Menu: list management, search/filter/pagination, tambah dan edit data dasar.
-- Data dasar Menu: kategori, nama, deskripsi bila digunakan, harga integer Rupiah, status aktif, dan sold-out manual.
-- Menu yang tidak aktif, diarsipkan, sold-out, atau berkategori tidak tersedia tidak dapat dipesan melalui halaman publik.
-- Pengelolaan gambar pada rilis awal boleh menggunakan URL metadata existing; upload file/object storage tidak menjadi blocker.
-- Validasi, optimistic concurrency, audit, serta feedback mutation sesuai kontrak backend.
-
-Archive/restore Menu dapat dilanjutkan sebagai peningkatan terpisah apabila tidak diperlukan untuk menyelesaikan alur demo; pengelola tetap harus dapat mengontrol item yang ditampilkan dan bisa dipesan melalui status yang didukung.
-
-### C. Meja dan QR
-
-- List, tambah/edit data dasar, dan aktif/nonaktif meja sesuai backend existing.
-- QR untuk setiap meja yang dikelola dalam outlet.
-- Signed token atau mekanisme token terverifikasi yang mengikat identitas meja/outlet.
-- Expiry dan revoke/invalidation token yang dapat diuji.
-- Token invalid, expired, revoked, atau meja tidak aktif tidak dapat digunakan membuat pesanan.
-- QR dapat ditampilkan/diunduh atau dicetak melalui browser untuk demonstrasi; printer ESC/POS tidak diwajibkan.
-- Jangan menggunakan query `tableId`/`outletId` yang dipercaya begitu saja sebagai pengganti keamanan token.
-
-### D. Menu publik dan keranjang
-
-- Pelanggan tidak diwajibkan login pengelola atau membuat akun.
-- Halaman menu menggunakan data database dari outlet yang diizinkan token.
-- Identitas meja ditampilkan agar pelanggan mengetahui tujuan pesanan.
-- Item tersedia, harga, quantity, catatan, serta ringkasan pesanan dapat dilihat.
-- Keranjang boleh menggunakan state lokal, tetapi pengiriman pesanan dan sumber harga/ketersediaan harus divalidasi server.
-- Halaman memiliki loading, empty, unavailable-token, validation/error, dan success states.
-
-### E. Pembuatan pesanan
-
-- Pesanan tersimpan di PostgreSQL, bukan hanya `localStorage`.
-- Outlet/meja ditentukan dari token/context yang diverifikasi server.
-- Harga item dan jumlah total dihitung ulang di server; total client bukan sumber kebenaran.
-- Nama/harga dan informasi transaksi yang diperlukan disimpan sebagai snapshot.
-- Quantity, catatan, batas item, dan availability divalidasi sesuai domain existing.
-- Pembuatan order atomik dalam database transaction.
-- Idempotency key dan penanganan request duplikat yang benar; disable tombol atau retry nomor order saja bukan idempotency.
-- Setelah berhasil, pelanggan menerima nomor/konfirmasi pesanan.
-- Informasi pembayaran pada rilis awal adalah **bayar di kasir**. Ini bukan fitur pencatatan pembayaran, bukti lunas, atau integrasi payment gateway.
-
-### F. Penerimaan dan status pesanan
-
-- Dashboard pengelola menampilkan pesanan masuk dari database, dengan meja, waktu, item, quantity, catatan, dan total dasar.
-- Pengelola dapat menjalankan transisi status dasar yang didukung domain service.
-- Alur minimum mencakup menerima/memproses pesanan serta menandai siap/selesai; pemetaan label UI harus mengikuti kontrak state machine backend yang ditinjau, bukan menulis status arbitrer dari client.
-- Pembatalan mengikuti transisi dan permission yang tersedia; tidak hard-delete transaksi.
-- Pelanggan dapat melihat status pesanan miliknya dengan kontrol akses yang aman.
-- Mengetahui order ID saja tidak boleh menjadi izin membaca semua pesanan atau data pelanggan lain.
-- Pembaruan daftar/status boleh menggunakan polling atau refresh yang jelas. SSE/WebSocket dan KDS multi-stasiun bukan syarat rilis awal.
-- Order read/update dibatasi tenant/outlet dan permission pengelola.
-
-### G. Deployment dan pengujian
-
-- Aplikasi tersedia melalui URL HTTPS pada hosting yang dipilih.
-- Database deployment dan environment disiapkan secara terkontrol.
-- Akun/dataset demo tidak memuat secrets atau data pelanggan nyata.
-- Alur QR → order → dashboard → status diuji pada deployment, bukan hanya localhost.
-- Setup, pengujian, serta langkah pemulihan dasar terdokumentasi.
-
-## 3. Implementasi yang Tersedia
-
-Bagian ini berdasarkan checkpoint implementasi yang telah diverifikasi: **UI Management Menu, UI Meja, Kasir Direct Walk-in POS, dan Cetak Struk Termal telah selesai dikerjakan serta lulus 169 unit test.** Bagian ini tidak menyatakan seluruh target pada bagian 2 sudah selesai.
-
-| Area | Implementasi tersedia | Batasnya |
-|---|---|---|
-| Fondasi | Next.js, TypeScript strict, Prisma/PostgreSQL, Auth.js | Deployment dan konfigurasi production tetap perlu diuji |
-| Identity/outlet | Login dasar, RBAC helpers, tenant/outlet context, dashboard shell dan selector | Administration UI/PIN/approval lengkap bukan fitur selesai |
-| Kategori | List/search/filter/pagination, tambah/edit/arsip/pulihkan, conflict handling, audit backend, focus dan refresh feedback | Mutation nyata pada deployment serta E2E masih diperlukan |
-| API katalog | Management list kategori dan Menu, cursor pagination, scoped authorization, browser API clients | API management membutuhkan session; bukan API menu publik anonim |
-| Menu | Backend mutation/read, bounded management API, dan **UI Management Menu selesai** | Mutation nyata pada deployment serta E2E masih diperlukan |
-| Meja | Backend validasi/read/mutation dasar dan **UI Meja selesai** | Alur signed QR pada deployment tetap perlu diuji |
-| Kasir & struk | **Kasir Direct Walk-in POS selesai** dan **Cetak Struk Termal selesai** | Integrasi payment gateway dan printer ESC/POS pihak ketiga belum tersedia |
-| Order | Domain create/status dasar, snapshot dan transaction handling pada jalur existing | Endpoint publik idempoten, QR context, tracking, dan UI penerimaan pesanan belum dinyatakan selesai |
-| Demo | Landing/menu/cart/checkout/operasional demonstrasi | State lokal/localStorage bukan alur order produksi |
-
-Keempat area tersebut (UI Menu, UI Meja, POS walk-in, cetak struk termal) telah selesai dengan **169 unit test lulus**. Fitur publik QR-order dan deployment tidak boleh dianggap selesai hanya karena backend staff atau demo telah tersedia.
-
-## 4. Fitur di Luar Syarat Rilis Awal
-
-Berikut bukan blocker UTS Pemrograman Website, dan tidak diklaim sebagai fitur produksi tersedia:
-
-- Payment gateway/QRIS, webhook settlement, split bill, multi-payment, refund finansial, dan shift kasir lengkap.
-- Pajak, service, discount approval, dan billing kompleks. Total dasar rilis awal mengikuti kontrak pricing yang tersedia dan dijelaskan secara jujur.
-- KDS multi-stasiun/realtime, SLA kitchen timer, dan printer ESC/POS.
-- Reservasi dan deposit.
-- Inventory, resep, auto sold-out berbasis bahan, pembelian, serta HPP.
-- Akuntansi SAK EMKM dan laporan keuangan.
-- PWA offline/queue/conflict sync.
-- Varian, modifier/topping, alergi, dan upload gambar/storage.
-- Administrasi pengguna/role, PIN perangkat, dan approval operasional lengkap.
-
-Fitur tersebut tetap dapat dikembangkan sesudah rilis awal. Scope dikurangi dengan menunda kompleksitas operasional, **bukan menghilangkan pemesanan QR**.
-
-## 5. Teknologi
-
-| Lapisan | Teknologi |
+| Modul | Yang tersedia di repo |
 |---|---|
-| Framework | Next.js 15 App Router |
-| UI | React 19, Tailwind CSS, komponen berbasis Radix/shadcn-style, Lucide |
-| Bahasa | TypeScript strict |
-| Database/ORM | PostgreSQL 16, Prisma 6 |
-| Auth pengelola | Auth.js v5 Credentials |
-| Form/validasi | React Hook Form, Zod |
-| Server state | TanStack Query |
-| Tests | Vitest, Testing Library; browser/integration/E2E sesuai fase |
-| Tooling | pnpm, ESLint, Prettier |
+| **Pemesanan QR Meja** | Halaman publik `/p/[tableId]?token=...` memverifikasi token QR (bcrypt terhadap `qrTokenHash`), menampilkan katalog outlet yang benar, dan membuat pesanan lewat server action `createPublicOrderAction` (snapshot harga, validasi stok, nomor urut harian, transaksi atomik). |
+| **Manajemen Meja & QR Code** | CRUD meja di `/dashboard/meja`, dialog generate/tampilkan QR (`TableQrDialog`, `table-qr-helper`), status aktif/nonaktif, API `/api/v1/dashboard/tables`. |
+| **Manajemen Menu/Kategori & Auto-Deduct Stok** | Katalog di `/dashboard/kategori` dan `/dashboard/menu` (create/edit/arsip kategori, CRUD menu, dialog stok cepat). Saat pesanan dibuat, stok di-decrement atomik di dalam transaksi (`reserveStock` dengan `stock: { gte, decrement }` di `lib/services/order-create.service.ts`), bukan setelah status selesai. |
+| **Kasir POS & Pesanan Live** | POS walk-in di `/dashboard/kasir` (`KasirDirectClient`) dengan batas stok per item; daftar & transisi status pesanan di `/dashboard/pesanan` (RECEIVED → PREPARING → READY → COMPLETED / CANCELLED) dengan optimistic version. |
+| **KDS Dapur** | Papan dapur di `/dashboard/kds`: poll otomatis tiap 4 detik, channel Supabase Realtime (`postgres_changes` INSERT/UPDATE), notifikasi suara bel pesanan baru (`kds-sound.ts`), filter status, timer tunggu. |
+| **Laporan Penjualan & Ekspor CSV** | Ringkasan & chart di `/dashboard/laporan`; ekspor `GET /api/v1/reports/export` (hanya OWNER) menghasilkan CSV dengan **UTF-8 BOM** (`\uFEFF`) dan **pemisah `;`** agar rapi di Excel Indonesia, waktu Asia/Jakarta. |
+| **Reservasi Publik & Admin** | Form publik `/reservasi` (kode booking, data pelanggan, jam reservasi); panel admin `/dashboard/reservasi` dengan alokasi meja, proteksi bentrok jadwal **2 jam** (`TABLE_CONFLICT_WINDOW_MS`), dan tautan WhatsApp (`wa.me`) dari nomor pelanggan. API `/api/v1/reservations` (OWNER/KASIR). |
+| **Multi-Role Access Control (MRAC) & Manajemen Staf** | Peran `OWNER`, `KASIR`, `DAPUR` dengan allowlist rute, smart redirect login, halaman 403; manajemen staf di `/dashboard/staf` (hanya OWNER) beserta assignment role & outlet. |
 
-Node.js 24 LTS digunakan pada lingkungan pengembangan. Ikuti versi yang dikunci `package.json` dan `pnpm-lock.yaml`; jangan memperbarui seluruh dependency hanya untuk mengikuti contoh dokumentasi.
+## 2. Tech Stack & Infrastruktur
 
-## 6. Prinsip Arsitektur dan Keamanan
+| Kategori | Teknologi | Versi (`package.json`) | Fungsi |
+|---|---|---|---|
+| Framework / UI | Next.js App Router | `next` 15.5.26 | Routing server, layout, server actions, API routes |
+| | React | `react` / `react-dom` 19.1.0 | Rendering UI |
+| Styling & Charting | Tailwind CSS | `tailwindcss` ^4 | Utility-first styling |
+| | Recharts | `recharts` ^3.10.1 | Chart tren pendapatan/laporan |
+| | Lucide React | `lucide-react` 1.51.0 | Ikon UI |
+| | CVA / clsx / tailwind-merge | 0.7.1 / 2.1.1 / 3.7.0 | Variants & merge class |
+| | Radix UI | `react-dialog` 1.1.23, `react-label` 2.1.15, `react-slot` 1.3.3 | Primitif aksesibel (dialog, label) |
+| Validasi & Form | React Hook Form | `react-hook-form` 7.89.0 | State form |
+| | Hookform Resolvers | `@hookform/resolvers` 5.9.1 | Jembatan RHF ↔ Zod |
+| | Zod | `zod` ^3.24.2 | Skema validasi request/validator |
+| Autentikasi & Keamanan | NextAuth (Auth.js) | `next-auth` 5.0.0-beta.32 | Login Credentials, JWT session (8 jam) |
+| | bcryptjs | `bcryptjs` ^3.0.3 | Hash password staf & verifikasi token QR |
+| | Custom guards | di repo | Edge middleware, layout guard DB, `requireRole` / `requirePermission` |
+| Server state | TanStack Query | `@tanstack/react-query` 5.104.1 | Cache/fetch data dashboard & KDS |
+| Database & ORM | Prisma | `prisma` / `@prisma/client` ^6.19.3 | Schema, migration, query terstruktur |
+| | PostgreSQL (Supabase) | via koneksi `DATABASE_URL` | Penyimpanan utama data tenant/outlet/order |
+| Realtime (KDS) | Supabase JS | `@supabase/supabase-js` ^2.119.0 | Channel Realtime `postgres_changes` untuk push pesanan baru |
+| Testing | Vitest | `vitest` ^3.0.7 | Unit/DOM test |
+| | Testing Library | `react` 16.3.3, `jest-dom` 7.0.1, `user-event` 14.6.7 | Interaksi komponen |
+| | jsdom / coverage | 25.0.0 / `@vitest/coverage-v8` ^3.0.7 | Lingkungan DOM & laporan coverage |
+| Tooling | TypeScript | `typescript` ^6.0.3 | Type safety strict |
+| | ESLint / Prettier | 9.21.0 / ^3.5.3 (+ plugin Tailwind) | Lint & format |
+| | tsx | `tsx` ^4.23.15 | Menjalankan seed Prisma |
+| Hosting / Infrastruktur | Vercel | deploy live demo | Hosting Next.js production (HTTPS) |
+| | Supabase PostgreSQL | Connection **Pooler port 6543** vs **Direct port 5432** | Pooler 6543 untuk workload serverless/Vercel (banyak koneksi pendek); Direct 5432 untuk `prisma db push` / `migrate deploy` lokal atau sesi panjang. Kunci koneksi: `DATABASE_URL` (utama) dan `DIRECT_URL` (direct session) di `.env`. |
 
-- Modular monolith; domain dipisahkan tanpa mewajibkan microservices.
-- Management routes menggunakan session dan permission server.
-- Public QR routes menggunakan token/context publik yang diverifikasi; jangan menghapus authorization staff agar endpoint dapat dipakai anonim.
-- Token tidak boleh memungkinkan akses lintas tenant/outlet.
-- Public menu hanya menampilkan data yang dibutuhkan pelanggan, bukan audit atau informasi internal management.
-- Harga, availability, quantity, dan transisi status diverifikasi server.
-- Uang integer Rupiah; waktu UTC dengan tampilan Asia/Jakarta bila diperlukan.
-- Order dibuat atomik; idempotency key diproses sesuai kontrak request, bukan sekadar dicegah oleh UI.
-- Request yang memakai key sama dengan payload berbeda ditangani eksplisit sesuai kontrak idempotency.
-- Domain order existing boleh digunakan ulang setelah context publik dan permission boundary ditinjau.
-- Pengelola menggunakan trusted tenant/outlet context; UI permission bukan satu-satunya kontrol.
-- Cache client dipisahkan menurut scope dan parameter query.
-- Akses status pelanggan menggunakan capability/session/token sesuai desain yang ditinjau; URL order ID saja tidak cukup.
-- Signed QR/access tokens adalah kredensial: jangan ditulis ke log, di-commit, atau diekspos sebagai contoh aktif dalam README.
-- Rate-limit pada endpoint publik dan masking log harus dipertimbangkan sebagai bagian deployment alur QR.
+Node.js 24 LTS dipakai pada lingkungan pengembangan. Ikuti versi yang dikunci di `package.json` dan lockfile.
 
-## 7. Struktur Utama Repository
+## 3. Blueprint Arsitektur & Alur Sistem
+
+### Diagram 1: Arsitektur Sistem (Layered Architecture)
+
+```mermaid
+flowchart TB
+    subgraph CLIENT["Client / Edge User"]
+        HP["Pelanggan HP<br/>Scan QR Meja"]
+        KSR["Kasir<br/>POS Walk-in"]
+        DPS["Dapur<br/>KDS Board"]
+        OWN["Owner<br/>Dashboard & Laporan"]
+    end
+
+    subgraph EDGE["Edge Middleware (middleware.ts)"]
+        MW["NextAuth JWT check<br/>+ canAccessRole()<br/>matcher: /dashboard/*, /login<br/>x-pathname header"]
+    end
+
+    subgraph APP["Next.js 15 App Router"]
+        LG["Server Layout Guard<br/>app/dashboard/layout.tsx<br/>resolveActiveRole() dari DB"]
+        SA["Server Actions<br/>order, menu, meja,<br/>reservasi, staf, auth"]
+        API["REST API /api/v1/*<br/>catalog, dashboard/tables,<br/>kds/orders, reservations,<br/>reports/export"]
+        PUB["Halaman Publik<br/>/p/[tableId] + token<br/>/reservasi"]
+    end
+
+    subgraph DATA["Data Layer"]
+        PR["Prisma ORM"]
+        PG[("Supabase PostgreSQL<br/>Pooler :6543 | Direct :5432")]
+    end
+
+    HP --> PUB
+    KSR --> SA
+    DPS --> API
+    OWN --> SA
+    PUB --> SA
+    MW -->|"lolos / ditolak 403"| LG
+    LG --> SA
+    LG --> API
+    SA --> PR
+    API --> PR
+    PUB --> PR
+    PR --> PG
+```
+
+### Diagram 2: Alur Operasional End-to-End
+
+```mermaid
+flowchart LR
+    A["Scan QR Meja<br/>/p/[tableId]?token="] --> B["Menu Publik<br/>pilih item + qty"]
+    C["Form /reservasi<br/>booking meja"] --> D["Reservasi PENDING<br/>kode booking + WA"]
+
+    B --> E{"Kirim Pesanan<br/>createPublicOrderAction"}
+    E -->|"validasi token,<br/>harga dari server"| F["Order tersimpan<br/>RECEIVED (transaksi atomik)"]
+    F --> G["Auto-deduct stok<br/>MenuItem.stock decrement<br/>saat order DIBUAT"]
+
+    G --> H{"Sumber order"}
+    H -->|QR_TABLE| I["Pesanan masuk<br/>dashboard / KDS"]
+    H -->|CASHIER| J["POS kasir walk-in<br/>/dashboard/kasir"]
+
+    I --> K["KDS /dashboard/kds<br/>poll 4dtk + Realtime + suara"]
+    J --> L["Status pesanan<br/>/dashboard/pesanan"]
+    K --> L
+    L --> M["COMPLETED / CANCELLED<br/>transisi status + version check"]
+
+    M --> N["Rekap /dashboard/laporan"]
+    N --> O["Ekspor CSV<br/>UTF-8 BOM + pemisah ;<br/>/api/v1/reports/export"]
+
+    D --> P["Admin /dashboard/reservasi<br/>konfirmasi, alokasi meja,<br/>bentrok jadwal 2 jam"]
+```
+
+### Diagram 3: Blueprint Basis Data (ERD Ringkas)
+
+```mermaid
+erDiagram
+    Tenant ||--o{ Outlet : has
+    Tenant ||--o{ User : employs
+    Tenant ||--o{ Role : defines
+    Tenant ||--o{ MenuCategory : owns
+    Tenant ||--o{ MenuItem : owns
+    Tenant ||--o{ CustomerOrder : owns
+    Tenant ||--o{ ActivityLog : records
+
+    Outlet ||--o| OutletSetting : configures
+    Outlet ||--o{ DiningTable : has
+    Outlet ||--o{ UserOutlet : grants
+    Outlet ||--o{ MenuCategory : scopes
+    Outlet ||--o{ MenuItem : scopes
+    Outlet ||--o{ CustomerOrder : receives
+    Outlet ||--o{ Reservation : books
+    Outlet ||--o{ ActivityLog : records
+
+    User ||--o{ UserRole : has
+    User ||--o{ UserOutlet : assigned
+    User ||--o{ CustomerOrder : creates
+    User ||--o{ ActivityLog : performs
+
+    Role ||--o{ RolePermission : grants
+    Role ||--o{ UserRole : held_by
+    Permission ||--o{ RolePermission : granted_via
+
+    MenuCategory ||--o{ MenuItem : contains
+    MenuItem ||--o{ OrderItem : line_of
+    DiningTable ||--o{ CustomerOrder : seats
+    DiningTable ||--o{ Reservation : reserved_as
+    CustomerOrder ||--o{ OrderItem : includes
+```
+
+Model enum pendukung di `prisma/schema.prisma`:
+
+- `OrderSource`: `CASHIER`, `QR_TABLE`
+- `OrderStatus`: `RECEIVED`, `PREPARING`, `READY`, `COMPLETED`, `CANCELLED`
+- `ReservationStatus`: `PENDING`, `CONFIRMED`, `SEATED`, `CANCELLED`, `COMPLETED`
+
+## 4. Arsitektur Keamanan & Matriks Hak Akses (MRAC)
+
+### Proteksi 3 Lapis
+
+| Lapis | Lokasi | Mekanisme |
+|---|---|---|
+| **1. Edge Middleware (JWT)** | `middleware.ts` | NextAuth membangun sesi dari cookie JWT. Request `/dashboard/*` tanpa sesi diarahkan ke `/login`. Cek allowlist peran via `canAccessRole()`. Path ditolak di-redirect ke `/dashboard/akses-ditolak?dari=<pathname>`. Header `x-pathname` diteruskan ke server. Matcher: `/dashboard/:path*` dan `/login`. `/login` dan `/dashboard/akses-ditolak` dikecualikan agar redirect tidak loop. |
+| **2. Server Layout Guard (DB)** | `app/dashboard/layout.tsx` | Lapis kedua membaca `x-pathname`, memanggil `resolveActiveRole()` (peran utama dari database, bukan klaim JWT lama), lalu ulang cek `canAccessRole()`. Jika ditolak → redirect 403. Sesi hilang → `/login`. Guard ini yang membuat penurunan peran langsung berlaku. |
+| **3. API / Action Guard** | `lib/auth/authorization.ts` + route/action | `requireAuth` / `requireActiveUser` (user & tenant aktif), `requireOutletAccess` (keanggotaan `UserOutlet`), `requirePermission(key)` (tabel `RolePermission`), `requireRole(...allowed)` (peran utama DB). Contoh: `/api/v1/reports/export` → OWNER saja; `/api/v1/kds/orders` → OWNER/DAPUR; `/api/v1/reservations` → OWNER/KASIR; manajemen staf → OWNER. |
+
+### Matriks izin rute dashboard (`lib/auth/roles.ts`)
+
+| Rute (prefix) | OWNER | KASIR | DAPUR | Catatan |
+|---|---|---|---|---|
+| `/dashboard` (semua sub-rute) | Ya | Terbatas | Terbatas | OWNER match prefix `/dashboard` |
+| `/dashboard/kasir` | Ya | Ya | Tidak | POS walk-in |
+| `/dashboard/pesanan` | Ya | Ya | Ya | Daftar & transisi status |
+| `/dashboard/reservasi` | Ya | Ya | Tidak | Panel reservasi |
+| `/dashboard/meja` | Ya | Ya | Tidak | Meja & QR |
+| `/dashboard/kds` | Ya | Tidak | Ya | Papan dapur |
+| `/dashboard/akses-ditolak` | Ya | Ya | Ya | Halaman 403 selalu dapat dibuka |
+| Smart redirect setelah login | `/dashboard` | `/dashboard/kasir` | `/dashboard/kds` | `ROLE_HOME_MAP` → `resolveLoginRedirect()` |
+| Halaman 403 | `/dashboard/akses-ditolak?dari=<path>` | sama | sama | Tombol kembali ke `roleHome()` peran aktif |
+
+Catatan: sub-rute lain di bawah `/dashboard` (kategori, menu, laporan, staf, dst.) untuk KASIR/DAPUR tidak masuk allowlist sehingga jatuh ke 403, kecuali sudah termasuk di baris atas. Nav hanya menampilkan item yang boleh dibuka peran tersebut (`canRoleSeePath`).
+
+### Permission seed (`prisma/seed.ts`)
+
+| Peran | Permission key |
+|---|---|
+| OWNER | `dashboard.view`, `orders.view`, `orders.manage`, `menu.view`, `menu.manage`, `tables.view`, `tables.manage`, `users.view`, `users.manage`, `reports.view`, `settings.manage` |
+| KASIR | `dashboard.view`, `orders.view`, `orders.manage`, `menu.view`, `tables.view` |
+| DAPUR | `dashboard.view`, `orders.view`, `orders.manage` |
+
+## 5. Peta Rute & Struktur Direktori Utama
+
+### Peta rute
+
+| Kelompok | Rute | Akses |
+|---|---|---|
+| Publik | `/` | Landing |
+| Publik | `/p/[tableId]?token=...` | Menu QR meja (token diverifikasi server) |
+| Publik | `/reservasi` | Form reservasi pelanggan |
+| Auth | `/login` | Login pengelola (tenant + email + password) |
+| Demo | `/demo/operasional` | Demo operasional |
+| Dashboard | `/dashboard` | Shell, ringkasan, pilih outlet |
+| Dashboard | `/dashboard/kasir` | POS walk-in (KASIR+) |
+| Dashboard | `/dashboard/pesanan` | Pesanan masuk & status (OWNER/KASIR/DAPUR) |
+| Dashboard | `/dashboard/kds` | Kitchen display (OWNER/DAPUR) |
+| Dashboard | `/dashboard/meja` | Meja & QR (OWNER/KASIR) |
+| Dashboard | `/dashboard/menu`, `/dashboard/kategori` | Katalog (OWNER) |
+| Dashboard | `/dashboard/laporan` | Laporan & chart (OWNER) |
+| Dashboard | `/dashboard/reservasi` | Admin reservasi (OWNER/KASIR) |
+| Dashboard | `/dashboard/staf` | Manajemen staf (OWNER) |
+| Dashboard | `/dashboard/akses-ditolak` | 403 (semua peran) |
+| API v1 | `GET /api/v1/catalog/categories` | List kategori management |
+| API v1 | `GET /api/v1/catalog/menu-items` | List menu management |
+| API v1 | `GET /api/v1/dashboard/tables` | List meja |
+| API v1 | `GET /api/v1/kds/orders` | Pesanan KDS (OWNER/DAPUR) |
+| API v1 | `GET, POST /api/v1/reservations` | Reservasi (OWNER/KASIR) |
+| API v1 | `GET /api/v1/reports/export` | Ekspor CSV laporan (OWNER) |
+| Auth API | `/api/auth/[...nextauth]` | Handler NextAuth |
+
+### Struktur direktori
 
 ```text
 app/
-  (auth)/                 # Autentikasi pengelola
-  api/                    # Auth dan endpoint katalog existing
+  (auth)/login/           # Form & action login
+  api/
+    auth/[...nextauth]/   # NextAuth handler
+    v1/
+      catalog/            # categories, menu-items
+      dashboard/tables/   # list meja
+      kds/orders/         # pesanan KDS
+      reservations/       # reservasi
+      reports/export/     # ekspor CSV
   dashboard/
-    components/           # Shell, navigasi, pemilihan outlet
-    kategori/             # UI kategori existing
-components/
-  ui/                     # Primitif UI
+    layout.tsx            # Server layout guard (DB role)
+    kasir/  pesanan/  kds/  meja/
+    menu/   kategori/ laporan/ reservasi/
+    staf/   akses-ditolak/  components/
+  p/[tableId]/            # Halaman publik QR + server action order
+  reservasi/              # Form reservasi publik
+  demo/operasional/
 lib/
-  api/                    # API clients
-  dashboard/              # Context/query-key factories
-  order/                  # Context/errors/domain helpers
-  services/               # Domain/read/query services
-  validators/             # Request schemas
+  auth/                   # roles, authorization, login-redirect
+  services/               # domain services (order, menu, kds, reservasi)
+  order/                  # pricing, context, errors, status
+  dashboard/              # report, csv, navigation, analytics
+  validators/             # skema Zod
+  api/                    # client fetch API
+  reservation/            # conflict 2 jam, booking code, time
+  utils/                  # whatsapp, format rupiah, cn
 prisma/
   schema.prisma
+  seed.ts
   migrations/
-scripts/                  # Bootstrap existing
-tests/
-  unit/                   # Unit dan DOM tests
+tests/unit/
+public/logo.png
+middleware.ts
+auth.ts  auth.config.ts
 ```
 
-Path untuk Menu UI, meja/QR, public ordering, tracking, dan staff orders ditetapkan pada rencana implementasi berikutnya. Struktur di atas adalah ringkasan area existing, bukan klaim seluruh folder fitur target sudah dibuat.
-
-## 8. Kontrak API
-
-### Endpoint tersedia
-
-| Method | Endpoint | Fungsi |
-|---|---|---|
-| GET | `/api/v1/catalog/categories` | List kategori management |
-| GET | `/api/v1/catalog/menu-items` | List Menu management |
-
-Keduanya memerlukan session/permission yang sesuai. List management dapat mengandung item arsip/tidak tersedia, sehingga **tidak boleh ditampilkan langsung sebagai menu publik tanpa kontrak publik tersendiri**.
-
-Kontrak list:
-
-```json
-{
-  "data": [],
-  "nextCursor": null,
-  "hasMore": false
-}
-```
-
-Menu management menggunakan `outletId`, `limit` default 50/max 100, filter item, search maksimal 120, dan opaque cursor. Kategori mengikuti kontraknya sendiri, termasuk search maksimal 80.
-
-### Target endpoint rilis QR-order
-
-Endpoint berikut adalah target, **belum diklaim tersedia**:
-
-| Method | Target | Fungsi |
-|---|---|---|
-| GET | `/api/v1/public/menu/:tableToken` | Menu publik berdasarkan token meja |
-| POST | `/api/v1/public/orders` | Membuat order dengan idempotency key |
-| GET | `/api/v1/orders/:id` atau public tracking route yang disepakati | Status dengan access policy pelanggan/pengelola yang eksplisit |
-| GET | Staff order list route yang disepakati | Pesanan pada trusted outlet pengelola |
-| PATCH/action | Staff order status boundary yang disepakati | Transisi melalui domain service |
-
-Final path dan bentuk DTO ditinjau terhadap repository sebelum BUILD. Error menggunakan `code`, `message`, `details`, `requestId` sesuai kontrak. Jangan menambahkan endpoint generik yang mengizinkan update status/data tanpa validation dan authorization.
-
-## 9. Menjalankan Lokal
+## 6. Panduan Instalasi Lokal & Environment Variables
 
 ### Prasyarat
 
-- Node.js 24 LTS dan pnpm sesuai repository.
-- PostgreSQL 16 yang dapat diakses.
-- Environment dan akun pengelola yang valid.
+- Node.js 24 LTS dan pnpm
+- PostgreSQL 16 (lokal) atau koneksi Supabase
 
-### Langkah
+### Environment variables (hanya nama key)
 
-Siapkan environment mengikuti contoh/validator repository, lalu:
+Salin ke `.env` / `.env.local`. **Jangan commit isi file env, password, atau URL koneksi produksi.**
+
+| Key | Dipakai untuk |
+|---|---|
+| `DATABASE_URL` | Koneksi utama Prisma/Next (untuk Vercel/serverless gunakan port pooler **6543** Supabase bila memakai Transaction Pooler) |
+| `DIRECT_URL` | Koneksi **direct** port **5432** untuk `prisma db push` / `migrate deploy` yang butuh sesi langsung (Prisma memakai ini saat datasource mendefinisikan `directUrl`) |
+| `NEXTAUTH_SECRET` | Secret sesi NextAuth |
+| `NEXTAUTH_URL` | Base URL aplikasi untuk callback auth |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL proyek Supabase (client Realtime KDS) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Anon key Supabase untuk channel Realtime |
+
+Catatan:
+
+- Prefix `NEXT_PUBLIC_` hanya untuk key yang memang diekspos ke browser.
+- Jangan menaruh secret di key `NEXT_PUBLIC_*`.
+- `prisma.config.ts` membaca `DATABASE_URL` via `env("DATABASE_URL")`.
+- Setup lokal baru: `npx prisma db push` (memakai `DATABASE_URL` / `DIRECT_URL` sesuai konfigurasi datasource). Production: `pnpm exec prisma migrate deploy` sebagai release operation terkontrol.
+
+### Langkah instalasi
 
 ```powershell
 pnpm install --frozen-lockfile
+# siapkan isi .env sesuai tabel key di atas
 npx prisma db push
+npx prisma db seed   # menjalankan prisma/seed.ts sesuai kunci "prisma.seed" di package.json
 pnpm dev
 ```
 
-Buka `http://localhost:3000`, login, dan buka dashboard.
+Buka `http://localhost:3000`, login dengan akun demo di atas.
 
-Bootstrap tenant/outlet/admin mengikuti script actual repository. Periksa parameter terlebih dahulu. Jangan mengulang bootstrap pada database berisi akun hanya untuk memperbaiki login.
-
-> `npx prisma db push` dipakai untuk setup database lokal baru. Untuk production/deployment, jalankan migration sebagai release operation yang terkontrol dengan `pnpm exec prisma migrate deploy`. Jangan menggunakan `migrate reset` atau seed ulang sebagai recovery umum; target database harus diketahui dan disetujui.
-
-## 10. Environment dan Secrets
-
-Contoh placeholder minimum, bukan kredensial siap pakai:
-
-```dotenv
-DATABASE_URL=postgresql://APP_USER:APP_PASSWORD@DB_HOST:5432/rulss_royal
-AUTH_SECRET=REPLACE_WITH_A_STRONG_RANDOM_SECRET
-```
-
-- Nama environment tambahan mengikuti configuration actual, bukan dianggap tersedia karena disebut README.
-- Domain/origin Auth.js disesuaikan dengan hosting HTTPS.
-- QR signing/access-token secrets menggunakan mekanisme konfigurasi yang ditinjau saat implementasi; tidak boleh hardcoded.
-- Deployment menggunakan secrets terpisah dari development.
-- Jangan commit `.env`, database credentials, session cookies, password, atau token aktif.
-- Secrets tidak boleh diberi prefix `NEXT_PUBLIC_`.
-- Payment gateway/S3 secrets tidak diperlukan untuk sekadar menyelesaikan alur QR-order tanpa pembayaran online/upload.
-
-## 11. Pengujian
-
-Verification dasar:
+### Perintah verifikasi
 
 ```powershell
-pnpm run typecheck
-pnpm run lint
-pnpm vitest run
-pnpm run test:coverage
-pnpm run build
+pnpm run typecheck      # tsc --noEmit
+pnpm run lint           # next lint
+pnpm test               # vitest run
+pnpm run test:coverage  # vitest run --coverage
+pnpm run build          # prisma generate && next build
+pnpm run format:check   # prettier --check .
 ```
 
-Tests existing mencakup domain dasar, kategori, scoped-query/cursor, serta management API/client. Unit/DOM tests dengan mocks tidak disamakan dengan seluruh integration database atau E2E.
+### Perintah Prisma
 
-### Acceptance tests wajib QR-order
-
-- [ ] Token valid membuka meja/outlet yang benar.
-- [ ] Token invalid/expired/revoked dan meja inactive ditolak.
-- [ ] Menu inactive/archived/sold-out atau berkategori unavailable tidak dapat dipesan.
-- [ ] Harga client yang dimanipulasi tidak menjadi harga order.
-- [ ] Quantity/catatan/request invalid ditolak.
-- [ ] Order dan items tersimpan atomik dengan snapshot.
-- [ ] Klik ulang/retry dengan idempotency key sama tidak menghasilkan dua order.
-- [ ] Key sama dengan payload berbeda tidak diterima sebagai transaksi baru secara diam-diam.
-- [ ] Request publik tidak bisa menyisipkan tenant/outlet/meja lain.
-- [ ] Staff list/status dibatasi permission dan scope server.
-- [ ] Transisi invalid/stale version ditolak tanpa overwrite otomatis.
-- [ ] Pelanggan tidak bisa membaca order pelanggan lain hanya dengan mengganti ID.
-- [ ] Status pelanggan sesuai perubahan oleh pengelola.
-- [ ] Mobile/keyboard/loading/error/retry bekerja pada jaringan perangkat nyata.
-- [ ] Alur end-to-end diuji pada database dan deployment tujuan.
-
-Data uji digunakan dengan persetujuan; jangan melakukan pengujian mutation pada data usaha nyata tanpa rencana.
-
-## 12. Deployment Rilis Awal
-
-Pilih satu jalur hosting Next.js dan PostgreSQL yang kompatibel, misalnya Vercel + Neon/Supabase atau hosting Node.js lain. Deployment belum dianggap selesai hanya karena `pnpm build` lokal berhasil.
-
-### Persiapan
-
-- [ ] Branch/commit deployment ditentukan.
-- [ ] Database tujuan terpisah dari development dan berisi dataset demo yang disetujui.
-- [ ] Environment/auth/QR secrets production diatur melalui secret manager.
-- [ ] Origin/URL aplikasi sesuai domain HTTPS.
-- [ ] Install lockfile dan Prisma generate bekerja pada build hosting.
-- [ ] Migration dijalankan sebagai release operation yang terkontrol, bukan per-request.
-- [ ] Akun demo disiapkan tanpa password ditulis publik.
-- [ ] QR/token demo dihasilkan untuk meja database deployment, bukan meja development.
-- [ ] Typecheck/lint/tests/build lulus.
-- [ ] Backup dan recovery dasar tersedia sebelum mutation testing.
-- [ ] Error/secret masking dan pembatasan endpoint publik diperiksa.
-
-### Smoke test deployment
-
-- [ ] Login/logout dan dashboard protection bekerja.
-- [ ] Kategori/Menu/Meja sesuai outlet dan permission.
-- [ ] Scan QR dari HP membuka menu deployment dan meja yang benar.
-- [ ] Pelanggan dapat mengirim order dan menerima konfirmasi.
-- [ ] Order terlihat pada dashboard pengelola.
-- [ ] Perubahan status pengelola terlihat pada pelanggan.
-- [ ] Retry/klik ulang tidak membuat order ganda.
-- [ ] Token invalid/revoked dan akses order tidak berizin ditolak.
-- [ ] Mutation katalog diuji pada data demo.
-- [ ] Desktop/mobile/focus/kontras terbaca.
-- [ ] Tidak ada secrets atau informasi internal sensitif pada respons/log/browser bundle.
-
-Deployment demo akademik bukan sertifikasi kesiapan finansial/operasional restoran penuh.
-
-## 13. Skenario Demonstrasi UTS Pemrograman Website
-
-1. Pengelola login dan memilih outlet.
-2. Pengelola menunjukkan kategori, Menu, dan meja demo.
-3. QR meja dibuka dari HP pelanggan.
-4. Pelanggan memilih Menu, quantity, dan catatan.
-5. Pelanggan mengirim pesanan dan memperoleh nomor/konfirmasi.
-6. Pengelola melihat order yang sama pada dashboard.
-7. Pengelola memperbarui status; pelanggan melihat hasilnya.
-8. Tunjukkan validasi atau penolakan request invalid pada data uji bila diperlukan.
-9. Jelaskan bahwa pembayaran dilakukan di kasir dan belum diproses payment gateway oleh aplikasi.
-10. Tunjukkan batas scope serta roadmap lanjutan.
-
-Dataset demonstrasi terpisah dari transaksi usaha nyata. Jangan mengklaim status pembayaran lunas atau stok berkurang otomatis jika fitur tersebut tidak tersedia.
-
-## 14. Definition of Done Rilis Awal
-
-Rilis QR-order selesai jika:
-
-- scope wajib pada bagian 2 berjalan di deployment tujuan;
-- pelanggan benar-benar dapat scan QR dan membuat order database;
-- pengelola menerima order dan mengubah status melalui jalur tervalidasi;
-- harga, availability, token, permission, dan tenant/outlet scope diperiksa server;
-- transaksi order atomik dan idempotency terbukti;
-- pelanggan hanya bisa membaca status order yang diizinkan;
-- validation/loading/empty/error/success/disabled states tersedia sesuai konteks;
-- audit pada mutation sensitif yang relevan tersedia;
-- verification otomatis dan integration/browser tests yang relevan lulus;
-- smoke test deployment pada HP dan dashboard selesai;
-- tidak ada masalah kritis atau secrets terekspos;
-- panduan setup/demo/deployment/recovery dasar dapat digunakan.
-
-**Dashboard kategori saja, demo localStorage, atau API management saja belum memenuhi Definition of Done ini.** Payment gateway, inventory, akuntansi, reservasi, dan offline tidak menjadi blocker rilis awal.
-
-## 15. Urutan Pengembangan
-
-1. Finalisasi UI management Menu minimum dengan core/exhaustive tests.
-2. Pengelolaan meja dan mekanisme token/QR.
-3. Kontrak/API menu publik dan halaman menu pelanggan.
-4. Keranjang, public order endpoint, trusted token context, dan idempotency.
-5. Konfirmasi/tracking pelanggan dan staff order list/status UI.
-6. Integration/E2E alur QR-order dan hardening publik yang relevan.
-7. Deployment, smoke test, dokumentasi, dan demonstrasi.
-
-Rencana file/phase ditinjau sebelum BUILD. Beberapa domain existing dapat digunakan kembali, tetapi dependency dan access policy harus diperiksa dahulu. Jadwal diestimasi setelah scope ini dicocokkan dengan kode; estimasi rilis katalog tidak otomatis berlaku untuk rilis QR-order.
-
-## 16. Roadmap Setelah Rilis Awal
-
-- Archive/restore Menu jika belum termasuk rilis minimum, katalog lebih lengkap, varian/modifier/alergi, upload gambar.
-- KDS multi-stasiun/realtime dan kitchen printer.
-- POS/billing, pajak/service/diskon, shift, payment gateway, refund, reconciliation.
-- Reservasi/deposit.
-- Inventory/resep/procurement/HPP.
-- Akuntansi dan laporan.
-- PWA offline.
-- Admin/approval, observability, security/recovery, serta pengujian produksi yang lebih luas.
-
-Roadmap adalah arah pengembangan berkelanjutan, bukan klaim fitur sudah tersedia atau janji tenggat. Rilis awal mempertahankan pengalaman utama Warungku: **pesan melalui QR meja dan diterima pengelola**.
-
-## 17. Workflow dan Lisensi
-
-- Baca README/instruksi repository dan kontrak actual sebelum mengubah kode.
-- Batasi satu domain/acceptance criterion per fase.
-- Tentukan exact write scope dan tests sebelum implementasi.
-- Pertahankan authorization, validation, audit, dan regression coverage.
-- Jangan menerima hardcoded secrets, `any`/suppression sembarangan, atau TODO pada jalur transaksi inti.
-- Review diff dan lakukan conventional commit setelah fase lolos serta diizinkan.
-- Database/deployment/mutation nyata menggunakan target yang jelas dan persetujuan.
-- Jangan reset database atau melonggarkan permission hanya agar demo berhasil.
-
-Lisensi: **Proprietary**, mengikuti baseline dan ketentuan pemilik proyek. README ini tidak menetapkan lisensi open-source baru.
+```powershell
+pnpm run prisma:validate
+pnpm run prisma:generate
+pnpm run prisma:format
+```
